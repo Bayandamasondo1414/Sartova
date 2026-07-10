@@ -449,12 +449,12 @@ const api = {
   signUp: (email, password) => sb("/auth/v1/signup", { method: "POST", body: { email, password } }),
   signIn: (email, password) => sb("/auth/v1/token?grant_type=password", { method: "POST", body: { email, password } }),
   fetchUsers: () => sb("/rest/v1/users?select=*&order=created_at.desc"),
-  fetchPosts: () => sb("/rest/v1/posts?select=*,users(*)&order=created_at.desc"),
+  fetchPosts: () => sb("/rest/v1/posts?select=*,users!user_id(*)&order=created_at.desc"),
   fetchLikes: () => sb("/rest/v1/likes?select=*"),
   createProfile: (profile, token) =>
     sb("/rest/v1/users", { method: "POST", body: profile, token, headers: { Prefer: "return=representation" } }),
   createPost: (post, token) =>
-    sb("/rest/v1/posts?select=*,users(*)", { method: "POST", body: post, token, headers: { Prefer: "return=representation" } }),
+    sb("/rest/v1/posts?select=*,users!user_id(*)", { method: "POST", body: post, token, headers: { Prefer: "return=representation" } }),
   like: (userId, postId, token) =>
     sb("/rest/v1/likes", { method: "POST", body: { user_id: userId, post_id: postId }, token, headers: { Prefer: "return=representation" } }),
   unlike: (userId, postId, token) =>
