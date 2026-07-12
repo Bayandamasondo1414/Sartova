@@ -7,6 +7,13 @@ import {
 const TOKENS = `
   @import url('https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap');
 
+  html, body, #root {
+    height: 100%;
+    margin: 0;
+    padding: 0;
+  }
+  * { box-sizing: border-box; }
+
   .ju-root {
     --ink: #15130F;
     --bone: #EFE8DA;
@@ -21,7 +28,7 @@ const TOKENS = `
     background: var(--ink);
     color: var(--bone);
     font-family: 'Inter', sans-serif;
-    min-height: 100%;
+    min-height: 100vh;
     width: 100%;
   }
 
@@ -410,6 +417,33 @@ const TOKENS = `
   .ju-browse-tile:hover { transform: scale(1.03); filter: brightness(1.08); }
   .ju-browse-tile:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
+  .ju-file-label {
+    display: block; width: 100%; box-sizing: border-box;
+    padding: 10px 12px; border: 1px solid #cfc6b0; border-radius: 3px;
+    background: #fff; font-family: 'Inter', sans-serif; font-size: 13px; color: var(--ink);
+    cursor: pointer;
+  }
+  .ju-file-label:hover { border-color: var(--accent); }
+
+  .ju-profile-bio {
+    font-family: 'Inter', sans-serif; font-size: 13px; line-height: 1.6;
+    color: var(--bone); margin: 0 0 16px; max-width: 480px;
+  }
+  .ju-profile-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+  .ju-profile-edit-btn {
+    display: inline-flex; align-items: center; gap: 8px;
+    background: transparent; color: var(--bone); border: 1px solid var(--line-light);
+    padding: 10px 16px; border-radius: 3px; cursor: pointer;
+    font-family: 'IBM Plex Mono', monospace; font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em;
+  }
+  .ju-profile-edit-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+  .ju-hi-btn {
+    background: none; border: none; cursor: pointer; padding: 0;
+    font-family: 'IBM Plex Mono', monospace; font-size: 12px; color: var(--concrete);
+  }
+  .ju-hi-btn:hover { color: var(--bone); }
+
   @media (max-width: 480px) {
     .ju-header, .ju-filters, .ju-feed, .ju-profile, .ju-directory, .ju-browse { padding-left: 16px; padding-right: 16px; }
     .ju-logo { font-size: 30px; }
@@ -459,6 +493,8 @@ const api = {
     sb("/rest/v1/likes", { method: "POST", body: { user_id: userId, post_id: postId }, token, headers: { Prefer: "return=representation" } }),
   unlike: (userId, postId, token) =>
     sb(`/rest/v1/likes?user_id=eq.${userId}&post_id=eq.${postId}`, { method: "DELETE", token }),
+  updateProfile: (userId, fields, token) =>
+    sb(`/rest/v1/users?id=eq.${userId}`, { method: "PATCH", body: fields, token, headers: { Prefer: "return=representation" } }),
   uploadImage: async (file, userId, token) => {
     const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "");
     const path = `${userId}/${Date.now()}-${safeName}`;
@@ -573,7 +609,7 @@ function Card({ post, likeCount, likedByMe, onToggleLike, onOpenProfile }) {
   );
 }
 
-function ProfilePage({ userId, users, posts, likeCounts, likedPostIds, onToggleLike, onBack, onOpenProfile }) {
+function ProfilePage({ userId, users, posts, likeCounts, likedPostIds, onToggleLike, onBack, onOpenProfile, isOwnProfile, onEditProfile }) {
   const user = users.find((u) => u.id === userId);
   const gallery = posts.filter((p) => p.user_id === userId);
 
@@ -595,7 +631,7 @@ function ProfilePage({ userId, users, posts, likeCounts, likedPostIds, onToggleL
 
       <div className="ju-profile-hero">
         <div className="ju-profile-swatch">
-          <Thumb imageUrl={gallery[0]?.image_url} accountType={user.account_type} category={gallery[0]?.category} seed={user.id} />
+          <Thumb imageUrl={user.avatar_url || gallery[0]?.image_url} accountType={user.account_type} category={gallery[0]?.category} seed={user.id} />
         </div>
         <div className="ju-profile-info">
           <div className="ju-profile-pill">{pillText}</div>
@@ -604,14 +640,22 @@ function ProfilePage({ userId, users, posts, likeCounts, likedPostIds, onToggleL
             {user.account_type === "manufacturer" && user.specialty && <span>{user.specialty}</span>}
             {user.city && <span><MapPin size={12} /> {user.city}</span>}
           </div>
-          <a
-            className="ju-profile-ig-btn"
-            href={`https://instagram.com/${(user.instagram || "").replace("@", "")}`}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Instagram size={14} /> {user.instagram}
-          </a>
+          {user.bio && <p className="ju-profile-bio">{user.bio}</p>}
+          <div className="ju-profile-actions">
+            <a
+              className="ju-profile-ig-btn"
+              href={`https://instagram.com/${(user.instagram || "").replace("@", "")}`}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <Instagram size={14} /> {user.instagram}
+            </a>
+            {isOwnProfile && (
+              <button type="button" className="ju-profile-edit-btn" onClick={onEditProfile}>
+                Edit profile
+              </button>
+            )}
+          </div>
           <div className="ju-stat-row">
             <div className="ju-stat">
               <div className="ju-stat-num">{gallery.length}</div>
@@ -766,17 +810,75 @@ function UploadModal({ profile, onClose, onSubmit, submitting, error }) {
             <label className="ju-form-label" htmlFor="ju-file">Photo</label>
             <input
               id="ju-file"
-              className="ju-input"
               type="file"
               accept="image/*"
+              style={{ display: "none" }}
               onChange={(e) => setFile(e.target.files?.[0] || null)}
             />
+            <label htmlFor="ju-file" className="ju-file-label">
+              {file ? file.name : "Choose a photo"}
+            </label>
           </div>
 
           {(localError || error) && <div className="ju-error-text">{localError || error}</div>}
 
           <button type="submit" className="ju-submit" disabled={submitting}>
             {submitting ? "Posting…" : "Post it"}
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+function EditProfileModal({ profile, onClose, onSubmit, submitting, error }) {
+  const [bio, setBio] = useState(profile.bio || "");
+  const [avatarFile, setAvatarFile] = useState(null);
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    onSubmit({ bio, avatarFile });
+  };
+
+  return (
+    <div className="ju-modal-backdrop" onClick={onClose}>
+      <div className="ju-modal" onClick={(e) => e.stopPropagation()}>
+        <button className="ju-modal-close" onClick={onClose} aria-label="Close"><X size={20} /></button>
+        <h2>Edit Profile</h2>
+        <div className="ju-modal-sub">Update your description and photo</div>
+
+        <form onSubmit={handleSubmit}>
+          <div className="ju-form-group">
+            <label className="ju-form-label" htmlFor="ep-bio">Description</label>
+            <textarea
+              id="ep-bio"
+              className="ju-input"
+              rows={4}
+              value={bio}
+              onChange={(e) => setBio(e.target.value)}
+              placeholder="Tell people about your work..."
+              style={{ resize: "vertical", fontFamily: "'Inter', sans-serif" }}
+            />
+          </div>
+
+          <div className="ju-form-group">
+            <label className="ju-form-label" htmlFor="ep-avatar">Profile photo</label>
+            <input
+              id="ep-avatar"
+              type="file"
+              accept="image/*"
+              style={{ display: "none" }}
+              onChange={(e) => setAvatarFile(e.target.files?.[0] || null)}
+            />
+            <label htmlFor="ep-avatar" className="ju-file-label">
+              {avatarFile ? avatarFile.name : "Choose a photo"}
+            </label>
+          </div>
+
+          {error && <div className="ju-error-text">{error}</div>}
+
+          <button type="submit" className="ju-submit" disabled={submitting}>
+            {submitting ? "Saving..." : "Save changes"}
           </button>
         </form>
       </div>
@@ -920,6 +1022,9 @@ export default function Sartova() {
   const [authSubmitting, setAuthSubmitting] = useState(false);
   const [authError, setAuthError] = useState("");
   const [authNotice, setAuthNotice] = useState("");
+  const [showEditProfile, setShowEditProfile] = useState(false);
+  const [editSubmitting, setEditSubmitting] = useState(false);
+  const [editError, setEditError] = useState("");
 
   useEffect(() => {
     (async () => {
@@ -1034,6 +1139,26 @@ export default function Sartova() {
     setProfile(null);
   };
 
+  const handleUpdateProfile = async ({ bio, avatarFile }) => {
+    setEditSubmitting(true);
+    setEditError("");
+    try {
+      let avatarUrl = profile.avatar_url;
+      if (avatarFile) {
+        avatarUrl = await api.uploadImage(avatarFile, session.userId, session.token);
+      }
+      const updated = await api.updateProfile(session.userId, { bio, avatar_url: avatarUrl }, session.token);
+      const newProfile = updated[0];
+      setProfile(newProfile);
+      setUsers((prev) => prev.map((u) => (u.id === newProfile.id ? newProfile : u)));
+      setShowEditProfile(false);
+    } catch (err) {
+      setEditError(err.message);
+    } finally {
+      setEditSubmitting(false);
+    }
+  };
+
   const filtered = posts.filter((p) => {
     const accType = p.users?.account_type;
     if (categoryFilter !== "all") return accType === "designer" && p.category === categoryFilter;
@@ -1074,8 +1199,22 @@ export default function Sartova() {
           <div className="ju-header-actions">
             {session ? (
               <>
-                <span className="ju-hi">Hi, {profile?.name?.split(" ")[0] || "there"}</span>
-                <button className="ju-post-btn" onClick={() => { setPostError(""); setShowUpload(true); }}>
+                <button className="ju-hi-btn" onClick={() => setActiveProfileId(session.userId)}>
+                  Hi, {profile?.name?.split(" ")[0] || "there"}
+                </button>
+                <button
+                  className="ju-post-btn"
+                  onClick={() => {
+                    if (!profile) {
+                      setAuthError("");
+                      setAuthNotice("");
+                      setShowAuth(true);
+                      return;
+                    }
+                    setPostError("");
+                    setShowUpload(true);
+                  }}
+                >
                   <Plus size={15} /> Post
                 </button>
                 <button className="ju-signout-btn" onClick={handleSignOut} aria-label="Log out">
@@ -1124,6 +1263,8 @@ export default function Sartova() {
           onToggleLike={toggleLike}
           onBack={() => setActiveProfileId(null)}
           onOpenProfile={setActiveProfileId}
+          isOwnProfile={!!session && session.userId === activeProfileId}
+          onEditProfile={() => { setEditError(""); setShowEditProfile(true); }}
         />
       ) : mainView === "directory" ? (
         <Directory
@@ -1204,6 +1345,16 @@ export default function Sartova() {
           submitting={authSubmitting}
           error={authError}
           notice={authNotice}
+        />
+      )}
+
+      {showEditProfile && profile && (
+        <EditProfileModal
+          profile={profile}
+          onClose={() => setShowEditProfile(false)}
+          onSubmit={handleUpdateProfile}
+          submitting={editSubmitting}
+          error={editError}
         />
       )}
     </div>
