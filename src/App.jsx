@@ -55,7 +55,34 @@ const TOKENS = `
     text-transform: uppercase;
     margin-top: 6px;
   }
-  .ju-header-actions { display: flex; align-items: center; gap: 14px; }
+  .ju-header-actions { display: flex; align-items: center; gap: 18px; }
+  .ju-account-menu { position: relative; }
+  .ju-account-btn {
+    background: none; border: 1px solid var(--line-light); border-radius: 999px;
+    width: 36px; height: 36px; padding: 0; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .ju-account-btn:hover { border-color: var(--accent); }
+  .ju-account-avatar {
+    width: 100%; height: 100%; border-radius: 999px;
+    background: var(--accent); color: var(--bone);
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'IBM Plex Mono', monospace; font-size: 14px; font-weight: 600;
+  }
+  .ju-account-menu-backdrop { position: fixed; inset: 0; z-index: 40; }
+  .ju-account-dropdown {
+    position: absolute; top: 44px; right: 0; z-index: 41;
+    background: #1c1a15; border: 1px solid var(--line); border-radius: 4px;
+    min-width: 160px; overflow: hidden;
+    box-shadow: 0 8px 20px rgba(0,0,0,0.4);
+  }
+  .ju-account-dropdown-item {
+    display: block; width: 100%; text-align: left;
+    padding: 12px 14px; background: none; border: none; color: var(--bone);
+    font-family: 'IBM Plex Mono', monospace; font-size: 12px;
+    text-transform: uppercase; letter-spacing: 0.04em; cursor: pointer;
+  }
+  .ju-account-dropdown-item:hover { background: rgba(239, 232, 218, 0.06); color: var(--accent); }
   .ju-hi { font-family: 'IBM Plex Mono', monospace; font-size: 12px; color: var(--concrete); }
   .ju-signout-btn { background: none; border: none; color: var(--concrete); cursor: pointer; display: flex; align-items: center; padding: 4px; }
   .ju-signout-btn:hover { color: var(--bone); }
@@ -998,6 +1025,119 @@ function AuthModal({ onClose, onSignUp, onSignIn, submitting, error, notice }) {
   );
 }
 
+function CompleteProfileModal({ onClose, onSubmit, submitting, error }) {
+  const [accountType, setAccountType] = useState("designer");
+  const [name, setName] = useState("");
+  const [instagram, setInstagram] = useState("");
+  const [city, setCity] = useState("");
+  const [specialty, setSpecialty] = useState("");
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    onSubmit({
+      name,
+      account_type: accountType,
+      instagram: instagram.startsWith("@") ? instagram : `@${instagram}`,
+      city,
+      specialty,
+    });
+  };
+
+  return (
+    <div className="ju-modal-backdrop">
+      <div className="ju-modal" onClick={(e) => e.stopPropagation()}>
+        <button className="ju-modal-close" onClick={onClose} aria-label="Close"><X size={20} /></button>
+        <h2>Finish your profile</h2>
+        <div className="ju-modal-sub">One more step before you can post</div>
+
+        <form onSubmit={handleSubmit}>
+          <div className="ju-type-row">
+            {["designer", "model", "manufacturer"].map((t) => (
+              <button key={t} type="button" className={`ju-type-btn${accountType === t ? " active" : ""}`} onClick={() => setAccountType(t)}>
+                {t}
+              </button>
+            ))}
+          </div>
+
+          <div className="ju-form-group">
+            <label className="ju-form-label" htmlFor="cp-name">
+              {accountType === "manufacturer" ? "Business name" : "Name"}
+            </label>
+            <input id="cp-name" className="ju-input" value={name} onChange={(e) => setName(e.target.value)} required />
+          </div>
+
+          {accountType === "manufacturer" && (
+            <div className="ju-form-group">
+              <label className="ju-form-label" htmlFor="cp-spec">Specialty</label>
+              <input
+                id="cp-spec"
+                className="ju-input"
+                value={specialty}
+                onChange={(e) => setSpecialty(e.target.value)}
+                placeholder="e.g. Knitwear, small batch runs"
+              />
+            </div>
+          )}
+
+          {(accountType === "manufacturer" || accountType === "model") && (
+            <div className="ju-form-group">
+              <label className="ju-form-label" htmlFor="cp-city">City</label>
+              <input id="cp-city" className="ju-input" value={city} onChange={(e) => setCity(e.target.value)} />
+            </div>
+          )}
+
+          <div className="ju-form-group">
+            <label className="ju-form-label" htmlFor="cp-ig">Instagram handle</label>
+            <input
+              id="cp-ig"
+              className="ju-input"
+              value={instagram}
+              onChange={(e) => setInstagram(e.target.value)}
+              placeholder="@yourhandle"
+              required
+            />
+          </div>
+
+          {error && <div className="ju-error-text">{error}</div>}
+
+          <button type="submit" className="ju-submit" disabled={submitting}>
+            {submitting ? "Saving..." : "Finish setup"}
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+function AccountMenu({ profile, onViewProfile, onCompleteProfile, onLogout }) {
+  const [open, setOpen] = useState(false);
+  const initial = (profile?.name || "?").charAt(0).toUpperCase();
+
+  return (
+    <div className="ju-account-menu">
+      <button className="ju-account-btn" onClick={() => setOpen((o) => !o)} aria-label="Account menu">
+        <div className="ju-account-avatar">{initial}</div>
+      </button>
+      {open && (
+        <>
+          <div className="ju-account-menu-backdrop" onClick={() => setOpen(false)} />
+          <div className="ju-account-dropdown">
+            <button
+              className="ju-account-dropdown-item"
+              onClick={() => { setOpen(false); profile ? onViewProfile() : onCompleteProfile(); }}
+            >
+              {profile ? "View profile" : "Complete profile"}
+            </button>
+            <button className="ju-account-dropdown-item" onClick={() => { setOpen(false); onLogout(); }}>
+              Log out
+            </button>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
 export default function Sartova() {
   const [users, setUsers] = useState([]);
   const [posts, setPosts] = useState([]);
@@ -1025,6 +1165,9 @@ export default function Sartova() {
   const [showEditProfile, setShowEditProfile] = useState(false);
   const [editSubmitting, setEditSubmitting] = useState(false);
   const [editError, setEditError] = useState("");
+  const [showCompleteProfile, setShowCompleteProfile] = useState(false);
+  const [completeSubmitting, setCompleteSubmitting] = useState(false);
+  const [completeError, setCompleteError] = useState("");
 
   useEffect(() => {
     (async () => {
@@ -1139,6 +1282,10 @@ export default function Sartova() {
       setProfile(found || null);
       localStorage.setItem("sartova_session", JSON.stringify(newSession));
       setShowAuth(false);
+      if (!found) {
+        setCompleteError("");
+        setShowCompleteProfile(true);
+      }
     } catch (err) {
       setAuthError(err.message);
     } finally {
@@ -1169,6 +1316,22 @@ export default function Sartova() {
       setEditError(err.message);
     } finally {
       setEditSubmitting(false);
+    }
+  };
+
+  const handleCompleteProfile = async (fields) => {
+    setCompleteSubmitting(true);
+    setCompleteError("");
+    try {
+      const created = await api.createProfile({ id: session.userId, ...fields }, session.token);
+      const newProfile = created[0];
+      setProfile(newProfile);
+      setUsers((prev) => [newProfile, ...prev]);
+      setShowCompleteProfile(false);
+    } catch (err) {
+      setCompleteError(err.message);
+    } finally {
+      setCompleteSubmitting(false);
     }
   };
 
@@ -1212,16 +1375,12 @@ export default function Sartova() {
           <div className="ju-header-actions">
             {session ? (
               <>
-                <button className="ju-hi-btn" onClick={() => setActiveProfileId(session.userId)}>
-                  Hi, {profile?.name?.split(" ")[0] || "there"}
-                </button>
                 <button
                   className="ju-post-btn"
                   onClick={() => {
                     if (!profile) {
-                      setAuthError("");
-                      setAuthNotice("");
-                      setShowAuth(true);
+                      setCompleteError("");
+                      setShowCompleteProfile(true);
                       return;
                     }
                     setPostError("");
@@ -1230,9 +1389,12 @@ export default function Sartova() {
                 >
                   <Plus size={15} /> Post
                 </button>
-                <button className="ju-signout-btn" onClick={handleSignOut} aria-label="Log out">
-                  <LogOut size={16} />
-                </button>
+                <AccountMenu
+                  profile={profile}
+                  onViewProfile={() => setActiveProfileId(session.userId)}
+                  onCompleteProfile={() => { setCompleteError(""); setShowCompleteProfile(true); }}
+                  onLogout={handleSignOut}
+                />
               </>
             ) : (
               <>
@@ -1368,6 +1530,15 @@ export default function Sartova() {
           onSubmit={handleUpdateProfile}
           submitting={editSubmitting}
           error={editError}
+        />
+      )}
+
+      {showCompleteProfile && session && (
+        <CompleteProfileModal
+          onClose={() => setShowCompleteProfile(false)}
+          onSubmit={handleCompleteProfile}
+          submitting={completeSubmitting}
+          error={completeError}
         />
       )}
     </div>
