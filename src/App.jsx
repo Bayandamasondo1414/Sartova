@@ -1033,6 +1033,14 @@ export default function Sartova() {
         setUsers(u || []);
         setPosts(p || []);
         setLikes(l || []);
+
+        const saved = localStorage.getItem("sartova_session");
+        if (saved) {
+          const parsedSession = JSON.parse(saved);
+          setSession(parsedSession);
+          const found = (u || []).find((usr) => usr.id === parsedSession.userId);
+          setProfile(found || null);
+        }
       } catch (err) {
         setLoadError(err.message);
       } finally {
@@ -1100,9 +1108,11 @@ export default function Sartova() {
       const userId = authRes.user.id;
       const created = await api.createProfile({ id: userId, ...profileFields }, token);
       const newProfile = created[0];
-      setSession({ token, userId, email });
+      const newSession = { token, userId, email };
+      setSession(newSession);
       setProfile(newProfile);
       setUsers((prev) => [newProfile, ...prev]);
+      localStorage.setItem("sartova_session", JSON.stringify(newSession));
       setShowAuth(false);
     } catch (err) {
       setAuthError(err.message);
@@ -1124,8 +1134,10 @@ export default function Sartova() {
         const rows = await sb(`/rest/v1/users?id=eq.${userId}&select=*`, { token });
         found = rows && rows[0];
       }
-      setSession({ token, userId, email: res.user.email });
+      const newSession = { token, userId, email: res.user.email };
+      setSession(newSession);
       setProfile(found || null);
+      localStorage.setItem("sartova_session", JSON.stringify(newSession));
       setShowAuth(false);
     } catch (err) {
       setAuthError(err.message);
@@ -1137,6 +1149,7 @@ export default function Sartova() {
   const handleSignOut = () => {
     setSession(null);
     setProfile(null);
+    localStorage.removeItem("sartova_session");
   };
 
   const handleUpdateProfile = async ({ bio, avatarFile }) => {
