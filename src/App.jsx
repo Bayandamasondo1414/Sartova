@@ -3,6 +3,7 @@ import {
   Heart, Plus, X, Instagram, Shirt, ShoppingBag, Footprints, Users, Factory,
   MapPin, ArrowLeft, LogOut,
 } from "lucide-react";
+import { Analytics } from "@vercel/analytics/react";
 
 const TOKENS = `
   @import url('https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap');
@@ -1357,6 +1358,7 @@ export default function Sartova() {
           error={editError}
         />
       )}
+      <Analytics />
     </div>
   );
 }
